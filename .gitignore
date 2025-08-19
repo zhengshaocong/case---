@@ -1,0 +1,52 @@
+# ==== 项目目录：数据与输出（整目录忽略）====
+data/
+output/
+processed_data/
+cache/
+temp/
+catboost_info/
+
+# ==== Python 缓存与字节码 ====
+__pycache__/
+*.py[cod]
+*.so
+
+# ==== 构建/打包产物 ====
+build/
+dist/
+.eggs/
+*.egg-info/
+pip-wheel-metadata/
+
+# ==== 虚拟环境/依赖管理 ====
+.venv/
+venv/
+env/
+
+# ==== IDE/编辑器配置 ====
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ==== 系统文件 ====
+.DS_Store
+Thumbs.db
+
+# ==== 日志与临时文件 ====
+*.log
+logs/
+*.tmp
+*.temp
+
+# ==== 笔记本检查点 ====
+.ipynb_checkpoints/
+
+# ==== 模型/中间产物（按需）====
+*.cbm
+*.joblib
+*.pkl
+*.model
+
+# 其他
+.qodo

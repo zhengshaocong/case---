@@ -1,0 +1,108 @@
+---
+name: autorun_programs
+description: 终端意外触发程序执行的根因定位、修复与预防（适用于任意被 rc 文件自动触发的脚本）
+globs:
+  - "**/*"
+alwaysApply: true
+---
+
+# 终端意外触发程序执行的根因与处理指引
+
+问题现象
+- 打开/切换到终端后未手动运行任何代码，出现程序执行日志
+- 程序可能卡在某个步骤（如数据加载、模型训练、文件处理等）
+- 出现 KeyboardInterrupt 或程序异常退出
+- 在当前目录生成意外的输出文件或日志
+
+根因定位
+- 检查 `~/.bash_profile`、`~/.zshrc`、`~/.bashrc`、`~/.zprofile` 等 rc 文件
+- 关注是否包含自动执行命令，例如：
+  - `/usr/local/bin/python3 /path/to/some_script.py`
+  - `python3 /path/to/training_script.py`
+  - 其他会在新会话时自动执行的命令
+- 说明：rc 文件会在每次打开新终端会话时自动执行其中的命令
+
+影响
+- 每次新开终端会话都会启动程序，占用系统资源
+- 在当前目录生成意外的输出文件、日志或缓存文件
+- 容易造成“未执行却产出文件/进程”的错觉
+- 可能影响当前项目的正常运行
+
+快速排查清单
+1. 检查 rc 文件中的自动执行命令：
+   ```bash
+   grep -n "python" ~/.bash_profile ~/.zshrc ~/.bashrc ~/.zprofile 2>/dev/null
+   grep -n "\.py" ~/.bash_profile ~/.zshrc ~/.bashrc ~/.zprofile 2>/dev/null
+   ```
+
+2. 检查是否有残留进程：
+   ```bash
+   ps aux | grep python | grep -v grep
+   ps aux | grep -E "(train|predict|process|serve|run)" | grep -v grep
+   ```
+
+3. 检查当前目录的意外文件：
+   ```bash
+   ls -la | grep -E "\.(csv|png|jpg|log|tmp|joblib|pkl)$"
+   find . -name "*.csv" -o -name "*.png" -o -name "*.log" -mtime -1
+   ```
+
+4. 查看历史命令：
+   ```bash
+   tail -20 ~/.bash_history 2>/dev/null || true
+   history | tail -20
+   ```
+
+处置与修复
+1. 立即停止：
+   ```bash
+   # 找到并终止相关进程（按需替换关键字）
+   pkill -f "python.*your_script_name" || true
+   # 或者使用 Ctrl+C 中断当前执行
+   ```
+
+2. 备份并清理 rc 文件：
+   ```bash
+   cp ~/.bash_profile ~/.bash_profile.backup 2>/dev/null || true
+   cp ~/.zshrc ~/.zshrc.backup 2>/dev/null || true
+   # 编辑文件，移除自动执行命令，仅保留必要的环境变量
+   ```
+
+3. 清理意外生成的文件（按需）：
+   ```bash
+   rm -f unexpected_output.csv unexpected_log.png || true
+   ```
+
+4. 重新加载 shell 配置：
+   ```bash
+   source ~/.bash_profile 2>/dev/null || source ~/.zshrc 2>/dev/null || true
+   ```
+
+建议做法
+- 将任何“长耗时/会产生副作用”的命令移出 rc 文件
+- 改为手动运行或使用 Makefile/脚本入口
+- 如需登录自启，使用系统级守护（launchd/crontab），并将日志与产物定向到固定目录
+- 在 rc 文件中只保留环境变量设置，不包含可执行命令
+
+预防建议
+- 不在 rc 文件中放入会自动运行的程序命令
+- 在项目文档中固定执行入口与参数
+- 使用版本控制管理 rc 文件，避免意外修改
+- 定期检查 rc 文件内容，确保没有意外添加的命令
+- 当出现“终端一开就执行程序”的异常时，优先检查 rc 文件与相关进程
+
+常见意外触发场景
+1. 机器学习训练脚本：XGBoost、LightGBM、TensorFlow 等训练程序
+2. 数据处理脚本：数据清洗、特征工程、数据转换等
+3. Web 服务：Flask、Django、FastAPI 等服务器程序
+4. 监控脚本：系统监控、日志分析等
+5. 自动化脚本：定时任务、数据同步等
+
+附案例（已处理）
+- 曾发现 `~/.bash_profile` 第一行存在：
+  - `/usr/local/bin/python3 /Users/zhengshaocong/Desktop/AI大模型应用第3期/课件/16-不同领域的AI算法/【完成参考】Case-二手车价格预测/xgboost_pred.py`
+- 造成现象：每次新开终端即触发训练，在当前目录生成 `fe_xgb_submit_result.csv`、`fe_xgb_feature_importance.png` 等产物。
+- 处置结果：已备份并清理 `~/.bash_profile`，仅保留必要的环境变量。
+
+项目内相关记录
+- `项目文档.md` 已补充对 `xgboost_pred.py` 的说明（其位于课件目录），以及新增的 XGBoost 特征工程产物文件记录。
